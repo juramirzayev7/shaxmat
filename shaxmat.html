@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shaxmat — 4 darajali bot</title>
+<style>
+  *{box-sizing:border-box}
+  html{min-height:100%;background:#101310}
+  body{
+    margin:0;padding:16px;min-height:100vh;display:flex;
+    font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;
+    color:#ece9dd;
+    background:radial-gradient(1100px 600px at 15% -15%,#33402f,#161913 62%,#101310 100%);
+  }
+  .app{
+    margin:auto;max-width:100%;
+    display:flex;gap:26px;align-items:flex-start;
+    padding:20px;border-radius:22px;
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(255,255,255,.09);
+    box-shadow:0 30px 70px rgba(0,0,0,.5);
+  }
+  .board{
+    width:min(540px,70vh);aspect-ratio:1/1;
+    display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);
+    border-radius:8px;overflow:hidden;
+    box-shadow:0 16px 34px rgba(0,0,0,.45),0 0 0 7px #46543c,0 0 0 8px rgba(255,255,255,.07);
+    user-select:none;-webkit-user-select:none;touch-action:manipulation;
+  }
+  .sq{
+    position:relative;min-width:0;min-height:0;
+    display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:background-color .12s ease;
+  }
+  .sq.light{background:#f0ebd6}
+  .sq.dark{background:#7aa65e}
+  .sq .piece{width:88%;height:88%;filter:drop-shadow(0 2px 1.5px rgba(0,0,0,.3));pointer-events:none;will-change:transform}
+  .sq.sel{box-shadow:inset 0 0 0 4px rgba(250,244,120,.85)}
+  .sq.last{background-image:linear-gradient(rgba(250,244,120,.34),rgba(250,244,120,.34))}
+  .sq.check{background-image:radial-gradient(circle at 50% 50%,rgba(214,66,50,.92),rgba(214,66,50,0) 72%)}
+  .sq.dot::after{
+    content:"";position:absolute;width:26%;height:26%;border-radius:50%;
+    background:rgba(22,34,20,.32);
+  }
+  .sq.cap::after{
+    content:"";position:absolute;inset:4%;border-radius:50%;
+    border:6px solid rgba(22,34,20,.3);
+  }
+  .coord{position:absolute;font-size:10.5px;font-weight:700;letter-spacing:.4px;pointer-events:none;opacity:.75}
+  .coord.file{right:4px;bottom:2px}
+  .coord.rank{left:4px;top:2px}
+  .sq.light .coord{color:#6d7a5f}
+  .sq.dark .coord{color:#eef3e2}
+
+  .panel{width:296px;flex:none;display:flex;flex-direction:column;gap:16px}
+  .brand{display:flex;flex-direction:column;gap:4px}
+  .brand h1{margin:0;font-size:23px;letter-spacing:.6px;font-weight:700}
+  .brand p{margin:0;font-size:12.5px;color:#9aa894}
+
+  .levels{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .levels button{
+    padding:9px 6px;border-radius:10px;cursor:pointer;
+    border:1px solid rgba(255,255,255,.14);
+    background:rgba(255,255,255,.05);color:#d8dfcc;
+    font-size:13px;font-weight:600;font-family:inherit;
+    transition:all .15s ease;
+  }
+  .levels button:hover{background:rgba(255,255,255,.1);color:#fff}
+  .levels button.on{
+    background:linear-gradient(180deg,#8fbd6a,#6d9a4d);
+    border-color:#a3cd7e;color:#12210c;
+    box-shadow:0 6px 16px rgba(110,160,80,.32);
+  }
+  .levels button small{display:block;font-size:10px;font-weight:500;opacity:.7;margin-top:2px}
+
+  .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+  .seg button{
+    padding:9px 4px;border-radius:10px;cursor:pointer;font-family:inherit;
+    font-size:12.5px;font-weight:600;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);color:#d8dfcc;
+    transition:all .15s ease;
+  }
+  .seg button:hover{background:rgba(255,255,255,.1);color:#fff}
+  .seg button.on{
+    background:linear-gradient(180deg,#8fbd6a,#6d9a4d);
+    border-color:#a3cd7e;color:#12210c;
+    box-shadow:0 6px 16px rgba(110,160,80,.32);
+  }
+
+  .clocks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .clock{
+    display:flex;align-items:baseline;justify-content:space-between;gap:6px;
+    padding:7px 10px;border-radius:10px;font-variant-numeric:tabular-nums;
+    background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.08);
+    transition:all .15s ease;
+  }
+  .clock .who{font-size:10.5px;font-weight:700;letter-spacing:.8px;color:#93a08a}
+  .clock .t{font-size:17px;font-weight:700}
+  .clock.on{background:linear-gradient(180deg,rgba(143,189,106,.3),rgba(109,154,77,.14));border-color:rgba(163,205,126,.5)}
+  .clock.on .who{color:#dceccd}
+  .clock.low .t{color:#f2a68f}
+
+  .hidden{display:none !important}
+
+  .status{
+    padding:13px 14px;border-radius:12px;font-size:14px;font-weight:600;line-height:1.35;
+    background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.09);
+    display:flex;align-items:center;gap:9px;
+  }
+  .status::before{
+    content:"";width:9px;height:9px;border-radius:50%;background:#8fbd6a;flex:none;
+    box-shadow:0 0 0 3px rgba(143,189,106,.18);
+  }
+  .status.wait::before{background:#d8a94a;box-shadow:0 0 0 3px rgba(216,169,74,.18)}
+  .status.warn{color:#f0c7a2}
+  .status.warn::before{background:#d84a3a;box-shadow:0 0 0 3px rgba(216,74,58,.2)}
+  .status.done{color:#cfe8b6}
+  .status.done::before{background:#7fe06a}
+
+  .actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .actions button{
+    padding:11px 8px;border-radius:11px;cursor:pointer;font-family:inherit;
+    font-size:13px;font-weight:600;
+    border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#e4e9da;
+    transition:all .15s ease;
+  }
+  .actions button:hover{background:rgba(255,255,255,.12)}
+  .actions button:disabled{opacity:.4;cursor:not-allowed}
+
+  .moves{
+    flex:1;min-height:92px;max-height:220px;overflow:auto;
+    border-radius:12px;border:1px solid rgba(255,255,255,.08);
+    background:rgba(0,0,0,.22);padding:8px 10px;
+    font-size:12.5px;line-height:1.75;color:#c4cfb8;
+    font-variant-numeric:tabular-nums;
+  }
+  .moves .row{display:grid;grid-template-columns:34px 1fr 1fr;gap:4px}
+  .moves .num{color:#7d8a70}
+  .moves .ply.w{color:#eef3e6}
+  .moves .ply.b{color:#a9bda0}
+  .moves:empty::after{content:"Yurishlar ro‘yxati";color:#6f7d64;font-style:italic}
+
+  .hint{font-size:11.5px;color:#87947c;line-height:1.5}
+  .hint b{color:#b9c9ab;font-weight:600}
+
+  .promo{
+    position:fixed;inset:0;display:flex;align-items:center;justify-content:center;
+    background:rgba(8,12,8,.65);backdrop-filter:blur(3px);z-index:20;
+  }
+  .promo.hidden{display:none}
+  .promo-card{
+    background:#26301f;border:1px solid rgba(255,255,255,.12);border-radius:16px;
+    padding:16px 18px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6);
+  }
+  .promo-card p{margin:0 0 10px;font-size:13px;color:#c8d6bd}
+  .promo-opts{display:flex;gap:8px}
+  .promo-btn{
+    width:62px;height:62px;border-radius:12px;cursor:pointer;padding:4px;
+    background:#f0ebd6;border:2px solid #7aa65e;transition:transform .12s ease;
+  }
+  .promo-btn:hover{transform:translateY(-2px)}
+  .promo-btn svg{width:100%;height:100%}
+
+  @media (max-width:880px){
+    body{padding:10px}
+    .app{flex-direction:column;gap:16px;padding:14px;width:100%}
+    .board{width:100%;max-width:540px}
+    .panel{width:100%}
+    .moves{max-height:150px}
+    .brand h1{font-size:20px}
+  }
+
+  @media (max-width:380px){
+    .app{padding:10px}
+    .clocks{grid-template-columns:1fr}
+    .seg button{font-size:11.5px;padding:8px 2px}
+    .clock{padding:6px 9px}
+    .clock .t{font-size:16px}
+  }
+</style>
+</head>
+<body>
+  <div class="app">
+    <div class="board" id="board" aria-label="Shaxmat taxtasi"></div>
+
+    <aside class="panel">
+      <div class="brand">
+        <h1>Shaxmat</h1>
+        <p id="subtitle">4 darajali bot · 1 qurilmada</p>
+      </div>
+
+      <div class="seg" id="modes">
+        <button type="button" data-mode="bot" class="on">Bot bilan</button>
+        <button type="button" data-mode="2p">2 kishi</button>
+      </div>
+
+      <div class="seg" id="colors">
+        <button type="button" data-color="0" class="on">Oq</button>
+        <button type="button" data-color="1">Qora</button>
+      </div>
+      <div class="hint" id="colorNote">Siz oq toshlarda o‘ynaysiz.</div>
+
+      <div class="seg" id="times">
+        <button type="button" data-min="15" class="on">15</button>
+        <button type="button" data-min="30">30</button>
+        <button type="button" data-min="45">45</button>
+        <button type="button" data-min="60">60</button>
+      </div>
+      <div class="hint" id="timeNote">Har yurishda vaqt kamayadi. Raqamlar — daqiqa.</div>
+
+      <div class="clocks">
+        <div class="clock" id="clockB"><span class="who">QORA</span><span class="t" id="timeB">15:00</span></div>
+        <div class="clock" id="clockW"><span class="who">OQ</span><span class="t" id="timeW">15:00</span></div>
+      </div>
+
+      <div class="levels" id="levels"></div>
+
+      <div class="status" id="status">Sizning navbatingiz</div>
+
+      <div class="actions">
+        <button type="button" id="newGame">Yangi o‘yin</button>
+        <button type="button" id="undo">Yurishni qaytarish</button>
+      </div>
+
+      <div class="moves" id="moves"></div>
+    </aside>
+  </div>
+
+  <div class="promo hidden" id="promo"></div>
+
+<script>
+/* ============================================================
+   SHAXMAT — bitta faylda: qoidalar, 4 darajali bot, interfeys
+   ============================================================ */
+
+/* ---------- 1. Konstantalar ---------- */
+const EMPTY = 0, PAWN = 1, KNIGHT = 2, BISHOP = 3, ROOK = 4, QUEEN = 5, KING = 6;
+const WHITE = 0, BLACK = 1;
+
+const FLAG_EP = 1 << 15;
+const FLAG_CASTLE = 1 << 16;
+const FLAG_DOUBLE = 1 << 17;
+
+const MATE = 100000;
+const INF = 1000000;
+
+function mk(type, color) { return type | (color << 3); }
+function typeOf(p) { return p & 7; }
+function colorOf(p) { return p >> 3; }
+function mv(from, to, promo, flag) { return from | (to << 6) | ((promo || 0) << 12) | (flag || 0); }
+function mvFrom(m) { return m & 63; }
+function mvTo(m) { return (m >> 6) & 63; }
+function mvPromo(m) { return (m >> 12) & 7; }
+
+const FILES = "abcdefgh";
+function sqName(sq) { return FILES[sq & 7] + (8 - (sq >> 3)); }
+
+/* ---------- 2. Holat ---------- */
+function newGame() {
+  const b = new Int8Array(64);
+  const back = [ROOK, KNIGHT, BISHOP, QUEEN, KING, BISHOP, KNIGHT, ROOK];
+  for (let f = 0; f < 8; f++) {
+    b[f] = mk(back[f], BLACK);
+    b[8 + f] = mk(PAWN, BLACK);
+    b[48 + f] = mk(PAWN, WHITE);
+    b[56 + f] = mk(back[f], WHITE);
+  }
+  return { board: b, turn: WHITE, castling: 15, ep: -1, half: 0 };
+}
+
+/* ---------- 3. Yurishlar ---------- */
+const N_DIR = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+const B_DIR = [[-1,-1],[-1,1],[1,-1],[1,1]];
+const R_DIR = [[-1,0],[1,0],[0,-1],[0,1]];
+const K_DIR = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+
+function genMoves(s, color, capsOnly) {
+  const b = s.board, out = [];
+  const promoRank = color === WHITE ? 0 : 7;
+  const startRank = color === WHITE ? 6 : 1;
+  const dir = color === WHITE ? -8 : 8;
+
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (!p || colorOf(p) !== color) continue;
+    const t = typeOf(p), r = sq >> 3, f = sq & 7;
+
+    if (t === PAWN) {
+      const t1 = sq + dir;
+      if (t1 >= 0 && t1 < 64) {
+        if (b[t1] === EMPTY) {
+          const isPromo = (t1 >> 3) === promoRank;
+          if (isPromo) {
+            out.push(mv(sq, t1, QUEEN, 0));
+            out.push(mv(sq, t1, ROOK, 0));
+            out.push(mv(sq, t1, BISHOP, 0));
+            out.push(mv(sq, t1, KNIGHT, 0));
+          } else if (!capsOnly) {
+            out.push(mv(sq, t1, 0, 0));
+            const t2 = sq + 2 * dir;
+            if (r === startRank && b[t2] === EMPTY) out.push(mv(sq, t2, 0, FLAG_DOUBLE));
+          }
+        }
+        for (let k = -1; k <= 1; k += 2) {
+          const nf = f + k;
+          if (nf < 0 || nf > 7) continue;
+          const tc = t1 + k, q = b[tc];
+          if (q && colorOf(q) !== color) {
+            if ((tc >> 3) === promoRank) {
+              out.push(mv(sq, tc, QUEEN, 0));
+              out.push(mv(sq, tc, ROOK, 0));
+              out.push(mv(sq, tc, BISHOP, 0));
+              out.push(mv(sq, tc, KNIGHT, 0));
+            } else out.push(mv(sq, tc, 0, 0));
+          } else if (!q && tc === s.ep) {
+            out.push(mv(sq, tc, 0, FLAG_EP));
+          }
+        }
+      }
+    } else if (t === KNIGHT || t === KING) {
+      const dirs = t === KNIGHT ? N_DIR : K_DIR;
+      for (let i = 0; i < dirs.length; i++) {
+        const nr = r + dirs[i][0], nf = f + dirs[i][1];
+        if (nr < 0 || nr > 7 || nf < 0 || nf > 7) continue;
+        const to = nr * 8 + nf, q = b[to];
+        if (q && colorOf(q) === color) continue;
+        if (capsOnly && !q) continue;
+        out.push(mv(sq, to, 0, 0));
+      }
+    } else {
+      const dirs = t === BISHOP ? B_DIR : t === ROOK ? R_DIR : K_DIR;
+      for (let i = 0; i < dirs.length; i++) {
+        let nr = r + dirs[i][0], nf = f + dirs[i][1];
+        while (nr >= 0 && nr < 8 && nf >= 0 && nf < 8) {
+          const to = nr * 8 + nf, q = b[to];
+          if (q && colorOf(q) === color) break;
+          if (!(capsOnly && !q)) out.push(mv(sq, to, 0, 0));
+          if (q) break;
+          nr += dirs[i][0];
+          nf += dirs[i][1];
+        }
+      }
+    }
+  }
+
+  if (!capsOnly) {
+    if (color === WHITE) {
+      if ((s.castling & 1) && b[60] === mk(KING, WHITE) && b[63] === mk(ROOK, WHITE) &&
+          b[61] === EMPTY && b[62] === EMPTY &&
+          !isAttacked(b, 60, BLACK) && !isAttacked(b, 61, BLACK) && !isAttacked(b, 62, BLACK)) {
+        out.push(mv(60, 62, 0, FLAG_CASTLE));
+      }
+      if ((s.castling & 2) && b[60] === mk(KING, WHITE) && b[56] === mk(ROOK, WHITE) &&
+          b[59] === EMPTY && b[58] === EMPTY && b[57] === EMPTY &&
+          !isAttacked(b, 60, BLACK) && !isAttacked(b, 59, BLACK) && !isAttacked(b, 58, BLACK)) {
+        out.push(mv(60, 58, 0, FLAG_CASTLE));
+      }
+    } else {
+      if ((s.castling & 4) && b[4] === mk(KING, BLACK) && b[7] === mk(ROOK, BLACK) &&
+          b[5] === EMPTY && b[6] === EMPTY &&
+          !isAttacked(b, 4, WHITE) && !isAttacked(b, 5, WHITE) && !isAttacked(b, 6, WHITE)) {
+        out.push(mv(4, 6, 0, FLAG_CASTLE));
+      }
+      if ((s.castling & 8) && b[4] === mk(KING, BLACK) && b[0] === mk(ROOK, BLACK) &&
+          b[3] === EMPTY && b[2] === EMPTY && b[1] === EMPTY &&
+          !isAttacked(b, 4, WHITE) && !isAttacked(b, 3, WHITE) && !isAttacked(b, 2, WHITE)) {
+        out.push(mv(4, 2, 0, FLAG_CASTLE));
+      }
+    }
+  }
+  return out;
+}
+
+function isAttacked(b, sq, by) {
+  const r = sq >> 3, f = sq & 7;
+
+  const pd = by === WHITE ? 1 : -1;
+  for (let k = -1; k <= 1; k += 2) {
+    const rr = r + pd, ff = f + k;
+    if (rr >= 0 && rr < 8 && ff >= 0 && ff < 8 && b[rr * 8 + ff] === mk(PAWN, by)) return true;
+  }
+  for (let i = 0; i < N_DIR.length; i++) {
+    const rr = r + N_DIR[i][0], ff = f + N_DIR[i][1];
+    if (rr < 0 || rr > 7 || ff < 0 || ff > 7) continue;
+    if (b[rr * 8 + ff] === mk(KNIGHT, by)) return true;
+  }
+  for (let i = 0; i < K_DIR.length; i++) {
+    const rr = r + K_DIR[i][0], ff = f + K_DIR[i][1];
+    if (rr < 0 || rr > 7 || ff < 0 || ff > 7) continue;
+    if (b[rr * 8 + ff] === mk(KING, by)) return true;
+  }
+  for (let i = 0; i < B_DIR.length; i++) {
+    let rr = r + B_DIR[i][0], ff = f + B_DIR[i][1];
+    while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) {
+      const p = b[rr * 8 + ff];
+      if (p) {
+        if (colorOf(p) === by && (typeOf(p) === BISHOP || typeOf(p) === QUEEN)) return true;
+        break;
+      }
+      rr += B_DIR[i][0]; ff += B_DIR[i][1];
+    }
+  }
+  for (let i = 0; i < R_DIR.length; i++) {
+    let rr = r + R_DIR[i][0], ff = f + R_DIR[i][1];
+    while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) {
+      const p = b[rr * 8 + ff];
+      if (p) {
+        if (colorOf(p) === by && (typeOf(p) === ROOK || typeOf(p) === QUEEN)) return true;
+        break;
+      }
+      rr += R_DIR[i][0]; ff += R_DIR[i][1];
+    }
+  }
+  return false;
+}
+
+function findKing(b, color) {
+  const k = mk(KING, color);
+  for (let i = 0; i < 64; i++) if (b[i] === k) return i;
+  return -1;
+}
+
+function inCheck(s, color) {
+  const k = findKing(s.board, color);
+  if (k < 0) return false;
+  return isAttacked(s.board, k, 1 - color);
+}
+
+function makeMove(s, m) {
+  const b = s.board;
+  const from = m & 63, to = (m >> 6) & 63, promo = (m >> 12) & 7;
+  const piece = b[from], captured = b[to];
+  const u = { m: m, piece: piece, captured: captured, castling: s.castling, ep: s.ep, half: s.half, turn: s.turn, epSq: -1 };
+  const moverColor = colorOf(piece);
+
+  b[from] = EMPTY;
+  b[to] = promo ? mk(promo, moverColor) : piece;
+
+  if (m & FLAG_EP) {
+    const cap = to + (moverColor === WHITE ? 8 : -8);
+    u.epSq = cap;
+    b[cap] = EMPTY;
+  }
+  if (m & FLAG_CASTLE) {
+    let rf, rt;
+    if (to === 62) { rf = 63; rt = 61; }
+    else if (to === 58) { rf = 56; rt = 59; }
+    else if (to === 6) { rf = 7; rt = 5; }
+    else { rf = 0; rt = 3; }
+    b[rt] = b[rf];
+    b[rf] = EMPTY;
+  }
+
+  let c = s.castling;
+  if (typeOf(piece) === KING) c &= moverColor === WHITE ? ~3 : ~12;
+  if (from === 63 || to === 63) c &= ~1;
+  if (from === 56 || to === 56) c &= ~2;
+  if (from === 7 || to === 7) c &= ~4;
+  if (from === 0 || to === 0) c &= ~8;
+  s.castling = c;
+
+  s.ep = (m & FLAG_DOUBLE) ? from + (moverColor === WHITE ? -8 : 8) : -1;
+  s.half = (typeOf(piece) === PAWN || captured) ? 0 : s.half + 1;
+  s.turn = 1 - s.turn;
+  return u;
+}
+
+function unmakeMove(s, u) {
+  const b = s.board;
+  const m = u.m, from = m & 63, to = (m >> 6) & 63;
+
+  b[from] = u.piece;
+  b[to] = u.captured;
+
+  if (m & FLAG_EP) b[u.epSq] = mk(PAWN, 1 - colorOf(u.piece));
+  if (m & FLAG_CASTLE) {
+    let rf, rt;
+    if (to === 62) { rf = 63; rt = 61; }
+    else if (to === 58) { rf = 56; rt = 59; }
+    else if (to === 6) { rf = 7; rt = 5; }
+    else { rf = 0; rt = 3; }
+    b[rf] = b[rt];
+    b[rt] = EMPTY;
+  }
+
+  s.castling = u.castling;
+  s.ep = u.ep;
+  s.half = u.half;
+  s.turn = u.turn;
+}
+
+function isLegal(s, m, color) {
+  const u = makeMove(s, m);
+  const ok = !isAttacked(s.board, findKing(s.board, color), 1 - color);
+  unmakeMove(s, u);
+  return ok;
+}
+
+function legalMoves(s, color) {
+  const pseudo = genMoves(s, color, false);
+  const out = [];
+  for (let i = 0; i < pseudo.length; i++) if (isLegal(s, pseudo[i], color)) out.push(pseudo[i]);
+  return out;
+}
+
+/* ---------- 4. Baholash ---------- */
+const VAL = [0, 100, 320, 330, 500, 900, 0];
+
+const PST = {
+  1: [
+     0,  0,  0,  0,  0,  0,  0,  0,
+    50, 50, 50, 50, 50, 50, 50, 50,
+    10, 10, 20, 30, 30, 20, 10, 10,
+     5,  5, 10, 25, 25, 10,  5,  5,
+     0,  0,  0, 20, 20,  0,  0,  0,
+     5, -5,-10,  0,  0,-10, -5,  5,
+     5, 10, 10,-20,-20, 10, 10,  5,
+     0,  0,  0,  0,  0,  0,  0,  0
+  ],
+  2: [
+   -50,-40,-30,-30,-30,-30,-40,-50,
+   -40,-20,  0,  0,  0,  0,-20,-40,
+   -30,  0, 10, 15, 15, 10,  0,-30,
+   -30,  5, 15, 20, 20, 15,  5,-30,
+   -30,  0, 15, 20, 20, 15,  0,-30,
+   -30,  5, 10, 15, 15, 10,  5,-30,
+   -40,-20,  0,  5,  5,  0,-20,-40,
+   -50,-40,-30,-30,-30,-30,-40,-50
+  ],
+  3: [
+   -20,-10,-10,-10,-10,-10,-10,-20,
+   -10,  0,  0,  0,  0,  0,  0,-10,
+   -10,  0,  5, 10, 10,  5,  0,-10,
+   -10,  5,  5, 10, 10,  5,  5,-10,
+   -10,  0, 10, 10, 10, 10,  0,-10,
+   -10, 10, 10, 10, 10, 10, 10,-10,
+   -10,  5,  0,  0,  0,  0,  5,-10,
+   -20,-10,-10,-10,-10,-10,-10,-20
+  ],
+  4: [
+     0,  0,  0,  0,  0,  0,  0,  0,
+     5, 10, 10, 10, 10, 10, 10,  5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+    -5,  0,  0,  0,  0,  0,  0, -5,
+     0,  0,  0,  5,  5,  0,  0,  0
+  ],
+  5: [
+   -20,-10,-10, -5, -5,-10,-10,-20,
+   -10,  0,  0,  0,  0,  0,  0,-10,
+   -10,  0,  5,  5,  5,  5,  0,-10,
+    -5,  0,  5,  5,  5,  5,  0, -5,
+     0,  0,  5,  5,  5,  5,  0, -5,
+   -10,  5,  5,  5,  5,  5,  0,-10,
+   -10,  0,  5,  0,  0,  0,  0,-10,
+   -20,-10,-10, -5, -5,-10,-10,-20
+  ],
+  6: [
+   -30,-40,-40,-50,-50,-40,-40,-30,
+   -30,-40,-40,-50,-50,-40,-40,-30,
+   -30,-40,-40,-50,-50,-40,-40,-30,
+   -30,-40,-40,-50,-50,-40,-40,-30,
+   -20,-30,-30,-40,-40,-30,-30,-20,
+   -10,-20,-20,-20,-20,-20,-20,-10,
+    20, 20,  0,  0,  0,  0, 20, 20,
+    20, 30, 10,  0,  0, 10, 30, 20
+  ]
+};
+
+function evaluate(s) {
+  const b = s.board;
+  let score = 0, wb = 0, bb = 0;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = b[sq];
+    if (!p) continue;
+    const t = typeOf(p), c = colorOf(p);
+    const v = VAL[t] + PST[t][c === WHITE ? sq : sq ^ 56];
+    score += c === WHITE ? v : -v;
+    if (t === BISHOP) { if (c === WHITE) wb++; else bb++; }
+  }
+  if (wb >= 2) score += 30;
+  if (bb >= 2) score -= 30;
+  return score;
+}
+
+function evalSide(s) {
+  return s.turn === WHITE ? evaluate(s) : -evaluate(s);
+}
+
+/* ---------- 5. Qidiruv ---------- */
+let nodes = 0, deadline = 0, aborted = false;
+const killers = new Int32Array(80);
+
+function moveScore(s, m, ply) {
+  const to = (m >> 6) & 63, from = m & 63;
+  const victim = s.board[to], promo = (m >> 12) & 7;
+  let sc = 0;
+  if (m & FLAG_EP) sc = 1000 + VAL[PAWN];
+  else if (victim) sc = 1000 + VAL[typeOf(victim)] * 10 - VAL[typeOf(s.board[from])];
+  if (promo) sc += 850 + VAL[promo];
+  if (m === killers[ply]) sc += 400;
+  return sc;
+}
+
+function orderMoves(s, moves, ply) {
+  const arr = moves.map(function (m) { return { m: m, sc: moveScore(s, m, ply) }; });
+  arr.sort(function (a, b) { return b.sc - a.sc; });
+  return arr.map(function (o) { return o.m; });
+}
+
+function quiesce(s, alpha, beta, ply, qd) {
+  if ((++nodes & 511) === 0 && performance.now() > deadline) { aborted = true; return 0; }
+  if (aborted) return 0;
+
+  const stand = evalSide(s);
+  if (stand >= beta) return stand;
+  if (stand > alpha) alpha = stand;
+  if (qd >= 6) return stand;
+
+  const caps = [];
+  const pseudo = genMoves(s, s.turn, true);
+  for (let i = 0; i < pseudo.length; i++) if (isLegal(s, pseudo[i], s.turn)) caps.push(pseudo[i]);
+  if (!caps.length) return alpha;
+
+  const ordered = orderMoves(s, caps, ply);
+  for (let i = 0; i < ordered.length; i++) {
+    const u = makeMove(s, ordered[i]);
+    const sc = -quiesce(s, -beta, -alpha, ply + 1, qd + 1);
+    unmakeMove(s, u);
+    if (aborted) return 0;
+    if (sc >= beta) return sc;
+    if (sc > alpha) alpha = sc;
+  }
+  return alpha;
+}
+
+function negamax(s, depth, alpha, beta, ply) {
+  if ((++nodes & 511) === 0 && performance.now() > deadline) { aborted = true; return 0; }
+  if (aborted) return 0;
+  if (depth <= 0) return quiesce(s, alpha, beta, ply, 0);
+  if (ply > 40) return evalSide(s);
+
+  const moves = legalMoves(s, s.turn);
+  if (!moves.length) return inCheck(s, s.turn) ? -MATE + ply : 0;
+
+  const ordered = orderMoves(s, moves, ply);
+  let best = -INF;
+  for (let i = 0; i < ordered.length; i++) {
+    const m = ordered[i];
+    const u = makeMove(s, m);
+    const sc = -negamax(s, depth - 1, -beta, -alpha, ply + 1);
+    unmakeMove(s, u);
+    if (aborted) return 0;
+
+    if (sc > best) best = sc;
+    if (sc > alpha) alpha = sc;
+    if (alpha >= beta) {
+      if (!s.board[(m >> 6) & 63] && !(m & (FLAG_EP | FLAG_CASTLE))) killers[ply] = m;
+      break;
+    }
+  }
+  return best;
+}
+
+function rootSearch(s, depth, fullWindow) {
+  const ordered = orderMoves(s, legalMoves(s, s.turn), 0);
+  let alpha = -INF, best = -INF, bestMove = null;
+  const results = [];
+  for (let i = 0; i < ordered.length; i++) {
+    const m = ordered[i];
+    const u = makeMove(s, m);
+    const sc = -negamax(s, depth - 1, -INF, fullWindow ? INF : -alpha, 1);
+    unmakeMove(s, u);
+    if (aborted) return null;
+    results.push({ m: m, sc: sc });
+    if (sc > best) { best = sc; bestMove = m; }
+    if (sc > alpha) alpha = sc;
+  }
+  return { bestMove: bestMove, bestScore: best, results: results };
+}
+
+const DIFFICULTIES = [
+  { id: 1, label: "Oson", note: "1 daraja", depth: 1, time: 600,  slack: 120, fullWindow: true,  blunder: 0.14 },
+  { id: 2, label: "O‘rta", note: "2 daraja", depth: 2, time: 1200, slack: 30,  fullWindow: true,  blunder: 0.02 },
+  { id: 3, label: "Qiyin", note: "3 daraja", depth: 3, time: 2000, slack: 0,   fullWindow: false, blunder: 0 },
+  { id: 4, label: "Ekspert", note: "4 daraja", depth: 5, time: 3500, slack: 0, fullWindow: false, blunder: 0 }
+];
+
+function chooseMove(s, cfg) {
+  const color = s.turn;
+  const moves = legalMoves(s, color);
+  if (!moves.length) return null;
+  if (moves.length === 1) return moves[0];
+
+  if (cfg.blunder && Math.random() < cfg.blunder) {
+    return moves[Math.floor(Math.random() * moves.length)];
+  }
+
+  nodes = 0;
+  aborted = false;
+  killers.fill(0);
+  deadline = performance.now() + cfg.time;
+
+  let bestMove = moves[0], results = null, bestScore = -INF;
+  for (let d = 1; d <= cfg.depth; d++) {
+    const res = rootSearch(s, d, !!cfg.fullWindow);
+    if (!res) break;
+    bestMove = res.bestMove;
+    bestScore = res.bestScore;
+    results = res.results;
+    if (bestScore >= MATE - 200) break;
+    if (performance.now() > deadline) break;
+  }
+
+  if (cfg.slack > 0 && results) {
+    const pool = results.filter(function (r) { return r.sc >= bestScore - cfg.slack; });
+    if (pool.length) return pool[Math.floor(Math.random() * pool.length)].m;
+  }
+  return bestMove;
+}
+
+/* ---------- 6. Tosh rasmlari (SVG) ---------- */
+const SHAPES = {};
+
+SHAPES[PAWN] = {
+  body: '<circle cx="50" cy="30" r="13.5"/>' +
+        '<path d="M38.5 41h23v6h-23z"/>' +
+        '<path d="M38.5 47h23l8.5 27h-40z"/>' +
+        '<path d="M26 74h48l7 12H19z"/>'
+};
+
+SHAPES[KNIGHT] = {
+  body: '<path d="M17 53L30 58C33 66 34 72 34 78L76 78C77 68 76 58 73 48C70 38 66 30 59 24L62 12L53 22L47 12L41 25C35 29 31 33 27 38C22 43 19 48 17 53Z"/>' +
+        '<path d="M30 78h44l7 11H23z"/>',
+  dots: [[44, 33, 2.8]]
+};
+
+SHAPES[BISHOP] = {
+  body: '<circle cx="50" cy="13" r="4.5"/>' +
+        '<path d="M50 16c9.5 8 15.5 17 15.5 25.5C65.5 51 58.5 57 50 57s-15.5-6-15.5-15.5C34.5 33 40.5 24 50 16z"/>' +
+        '<path d="M37 57h26v6H37z"/>' +
+        '<path d="M38 63h24l8 12H30z"/>' +
+        '<path d="M25 75h50l7 11H18z"/>',
+  lines: ['M57 30 45 42']
+};
+
+SHAPES[ROOK] = {
+  body: '<path d="M28 18h8v8h4v-8h8v8h4v-8h8v8h4v-8h8v22H28z"/>' +
+        '<path d="M33 40h34l5 28H28z"/>' +
+        '<path d="M25 68h50l7 16H18z"/>'
+};
+
+SHAPES[QUEEN] = {
+  body: '<path d="M21 45 22 24 31 33 37 20 44 31 50 12 56 31 63 20 69 33 78 24 79 45z"/>' +
+        '<path d="M27 45h46l8 26H19z"/>' +
+        '<path d="M24 71h52l7 13H17z"/>',
+  dots: [[22, 24, 4.5], [37, 20, 4.5], [50, 12, 4.5], [63, 20, 4.5], [78, 24, 4.5]]
+};
+
+SHAPES[KING] = {
+  body: '<path d="M46.5 5h7v9h9v7h-9v9h-7v-9h-9v-7h9z"/>' +
+        '<path d="M31 40 30 27 40 32 50 21 60 32 70 27 69 40z"/>' +
+        '<rect x="31" y="40" width="38" height="7" rx="2"/>' +
+        '<path d="M34 47h32l8 25H26z"/>' +
+        '<path d="M23 72h54l7 13H16z"/>'
+};
+
+function pieceSVG(p) {
+  const black = colorOf(p) === BLACK;
+  const t = typeOf(p);
+  const shape = SHAPES[t];
+  const fill = black ? "#2e3236" : "#fbf7ee";
+  const stroke = "#232629";
+  const detail = black ? "#e9e2d2" : "#232629";
+
+  let extra = "";
+  if (shape.dots) {
+    for (let i = 0; i < shape.dots.length; i++) {
+      const d = shape.dots[i];
+      extra += '<circle cx="' + d[0] + '" cy="' + d[1] + '" r="' + d[2] +
+               '" fill="' + detail + '" stroke="none"/>';
+    }
+  }
+  if (shape.lines) {
+    for (let i = 0; i < shape.lines.length; i++) {
+      extra += '<path d="' + shape.lines[i] + '" fill="none" stroke="' + detail +
+               '" stroke-width="3" stroke-linecap="round"/>';
+    }
+  }
+  return '<svg viewBox="0 0 100 100" aria-hidden="true">' +
+         '<g fill="' + fill + '" stroke="' + stroke +
+         '" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round">' +
+         shape.body + '</g>' + extra + '</svg>';
+}
+
+/* ---------- 7. Interfeys ---------- */
+let state = newGame();
+let playerColor = WHITE;
+let difficulty = DIFFICULTIES[1];
+let mode = "bot";
+let timeLimitMin = 15;
+let clockW = 15 * 60000;
+let clockB = 15 * 60000;
+let clockTurnStart = 0;
+let clockRunning = false;
+let selected = -1;
+let legalSel = [];
+let lastMove = null;
+let history = [];
+let thinking = false;
+let gameOver = false;
+let resultText = "";
+let moveLog = [];
+let repCount = new Map();
+
+function positionKey() {
+  let key = "";
+  for (let i = 0; i < 64; i++) key += String.fromCharCode(65 + state.board[i]);
+  return key + "|" + state.turn + "|" + state.castling + "|" + state.ep;
+}
+
+function insufficientMaterial() {
+  const pieces = [];
+  for (let sq = 0; sq < 64; sq++) {
+    const p = state.board[sq];
+    if (!p) continue;
+    const t = typeOf(p);
+    if (t === KING) continue;
+    if (t === PAWN || t === ROOK || t === QUEEN) return false;
+    pieces.push(t);
+  }
+  return pieces.length <= 1;
+}
+
+function sideName(c) { return c === WHITE ? "Oq" : "Qora"; }
+
+function botTurn() { return mode === "bot" && state.turn !== playerColor; }
+
+function humanTurn() { return mode !== "bot" || state.turn === playerColor; }
+
+/* 2 kishi rejimida taxta yurish navbatidagining ko‘ziga qarab turadi. */
+function flippedBoard() {
+  return mode === "bot" ? playerColor === BLACK : state.turn === BLACK;
+}
+
+function winText(winner) {
+  if (mode === "bot") return winner === playerColor ? "Mot! Siz yutdingiz!" : "Mot! Bot yutdi.";
+  return "Mot! " + sideName(winner) + " yutdi.";
+}
+
+function finishGame(text) {
+  gameOver = true;
+  clockRunning = false;
+  resultText = text;
+}
+
+function checkGameEnd() {
+  if (gameOver) return;
+  if (!legalMoves(state, state.turn).length) {
+    finishGame(inCheck(state, state.turn) ? winText(1 - state.turn) : "Pat — durang.");
+    return;
+  }
+  if (state.half >= 100) { finishGame("Durang (50 yurish qoidasi)."); return; }
+
+  const key = positionKey();
+  repCount.set(key, (repCount.get(key) || 0) + 1);
+  if (repCount.get(key) >= 3) { finishGame("Durang (uch marta takror)."); return; }
+
+  if (insufficientMaterial()) finishGame("Durang (yetarli material yo‘q).");
+}
+
+function statusInfo() {
+  if (gameOver) return { text: resultText, tone: "done" };
+  if (thinking) return { text: "Bot o‘ylayapti…", tone: "wait" };
+  const c = state.turn;
+  if (inCheck(state, c)) {
+    return {
+      text: mode === "bot" ? "Siz shaxdasiz! Himoya qiling." : sideName(c) + " shaxda! Himoya qiling.",
+      tone: "warn"
+    };
+  }
+  if (mode === "bot") {
+    return c === playerColor
+      ? { text: "Sizning navbatingiz", tone: "" }
+      : { text: "Botning navbati", tone: "wait" };
+  }
+  return { text: sideName(c) + "ning navbati", tone: "" };
+}
+
+function renderStatus() {
+  const info = statusInfo();
+  statusEl.className = "status " + info.tone;
+  statusEl.textContent = info.text;
+  undoBtn.disabled = thinking || history.length === 0;
+}
+
+/* ---------- 7a. Soat ---------- */
+function clockValue(c) {
+  let v = c === WHITE ? clockW : clockB;
+  if (clockRunning && !gameOver && state.turn === c) v -= performance.now() - clockTurnStart;
+  return Math.max(0, v);
+}
+
+function fmtClock(ms) {
+  const total = Math.ceil(ms / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const pad = function (n) { return n < 10 ? "0" + n : "" + n; };
+  return (h ? h + ":" + pad(m) : "" + m) + ":" + pad(s);
+}
+
+function renderClocks() {
+  const w = clockValue(WHITE), b = clockValue(BLACK);
+  timeWEl.textContent = fmtClock(w);
+  timeBEl.textContent = fmtClock(b);
+  const active = gameOver ? -1 : state.turn;
+  clockWEl.className = "clock" + (active === WHITE ? " on" : "") + (w < 60000 ? " low" : "");
+  clockBEl.className = "clock" + (active === BLACK ? " on" : "") + (b < 60000 ? " low" : "");
+}
+
+function commitClock() {
+  if (!clockRunning) return;
+  const now = performance.now();
+  const spent = now - clockTurnStart;
+  if (state.turn === WHITE) clockW = Math.max(0, clockW - spent);
+  else clockB = Math.max(0, clockB - spent);
+  clockTurnStart = now;
+}
+
+function endByTimeout(loser) {
+  if (loser === WHITE) clockW = 0; else clockB = 0;
+  const winner = 1 - loser;
+  finishGame(mode === "bot"
+    ? (loser === playerColor ? "Vaqt tugadi. Bot yutdi." : "Vaqt tugadi. Siz yutdingiz!")
+    : "Vaqt tugadi. " + sideName(winner) + " yutdi.");
+  render();
+}
+
+function tickClock() {
+  if (!clockRunning || gameOver) return;
+  if (clockValue(state.turn) <= 0) { endByTimeout(state.turn); return; }
+  renderClocks();
+}
+
+function renderMoves() {
+  if (!moveLog.length) { movesEl.innerHTML = ""; return; }
+  let html = "";
+  for (let i = 0; i < moveLog.length; i += 2) {
+    const n = i / 2 + 1;
+    html += '<div class="row"><span class="num">' + n + '.</span>' +
+            '<span class="ply w">' + moveLog[i] + '</span>' +
+            '<span class="ply b">' + (moveLog[i + 1] || "") + '</span></div>';
+  }
+  movesEl.innerHTML = html;
+  movesEl.scrollTop = movesEl.scrollHeight;
+}
+
+function render() {
+  boardEl.innerHTML = "";
+  const flip = flippedBoard();
+  const checkSq = inCheck(state, state.turn) ? findKing(state.board, state.turn) : -1;
+
+  for (let i = 0; i < 64; i++) {
+    const sq = flip ? 63 - i : i;
+    const row = i >> 3, col = i & 7;
+    const d = document.createElement("div");
+    const light = ((sq >> 3) + (sq & 7)) % 2 === 0;
+    d.className = "sq " + (light ? "light" : "dark");
+    d.dataset.sq = sq;
+
+    if (sq === selected) d.classList.add("sel");
+    const piece = state.board[sq];
+    if (legalSel.some(function (m) { return ((m >> 6) & 63) === sq; })) {
+      d.classList.add(piece ? "cap" : "dot");
+    }
+    if (lastMove !== null && (sq === (lastMove & 63) || sq === ((lastMove >> 6) & 63))) d.classList.add("last");
+    if (sq === checkSq) d.classList.add("check");
+
+    let inner = piece ? pieceSVG(piece) : "";
+    if (row === 7) inner += '<span class="coord file">' + FILES[sq & 7] + '</span>';
+    if (col === 0) inner += '<span class="coord rank">' + (8 - (sq >> 3)) + '</span>';
+    d.innerHTML = inner;
+
+    boardEl.appendChild(d);
+  }
+  renderMoves();
+  renderStatus();
+  renderClocks();
+}
+
+function moveNotation(m) {
+  if (m & FLAG_CASTLE) return (mvTo(m) & 7) === 6 ? "O-O" : "O-O-O";
+  const to = (m >> 6) & 63;
+  const captured = state.board[to] || (m & FLAG_EP);
+  const promo = (m >> 12) & 7;
+  let s = sqName(m & 63) + (captured ? "x" : "-") + sqName(to);
+  if (promo) s += "=" + ({ 2: "N", 3: "B", 4: "R", 5: "Q" })[promo];
+  return s;
+}
+
+function snapshot() {
+  return {
+    board: state.board.slice(),
+    turn: state.turn,
+    castling: state.castling,
+    ep: state.ep,
+    half: state.half,
+    lastMove: lastMove,
+    moveLog: moveLog.slice(),
+    rep: new Map(repCount),
+    clockW: clockW,
+    clockB: clockB
+  };
+}
+
+function restore(snap) {
+  clockW = snap.clockW;
+  clockB = snap.clockB;
+  state.board = snap.board.slice();
+  state.turn = snap.turn;
+  state.castling = snap.castling;
+  state.ep = snap.ep;
+  state.half = snap.half;
+  lastMove = snap.lastMove;
+  moveLog = snap.moveLog.slice();
+  repCount = new Map(snap.rep);
+  gameOver = false;
+  resultText = "";
+  selected = -1;
+  legalSel = [];
+}
+
+function squareEl(sq) {
+  return boardEl.querySelector('.sq[data-sq="' + sq + '"]');
+}
+
+function castleRookMove(m) {
+  if (!(m & FLAG_CASTLE)) return null;
+  const to = (m >> 6) & 63;
+  if (to === 62) return { from: 63, to: 61 };
+  if (to === 58) return { from: 56, to: 59 };
+  if (to === 6) return { from: 7, to: 5 };
+  return { from: 0, to: 3 };
+}
+
+/* Toshni eski katakdan yangi katakka yumshoq siljitadi. */
+function slidePiece(fromSq, toSq) {
+  const fromEl = squareEl(fromSq), toEl = squareEl(toSq);
+  if (!fromEl || !toEl) return;
+  const piece = toEl.querySelector("svg");
+  if (!piece) return;
+
+  const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+  const dx = a.left - b.left, dy = a.top - b.top;
+  if (!dx && !dy) return;
+
+  piece.style.transition = "none";
+  piece.style.transform = "translate(" + dx + "px," + dy + "px)";
+  void piece.getBoundingClientRect();
+  requestAnimationFrame(function () {
+    piece.style.transition = "transform 190ms cubic-bezier(.25,.8,.35,1)";
+    piece.style.transform = "";
+  });
+}
+
+function applyMove(m, byBot) {
+  const fromSq = m & 63, toSq = (m >> 6) & 63;
+  const rook = castleRookMove(m);
+
+  commitClock();
+  history.push(snapshot());
+  const notation = moveNotation(m);
+  makeMove(state, m);
+  lastMove = m;
+  moveLog.push(notation);
+  selected = -1;
+  legalSel = [];
+  checkGameEnd();
+  render();
+
+  slidePiece(fromSq, toSq);
+  if (rook) slidePiece(rook.from, rook.to);
+
+  if (!gameOver && botTurn()) scheduleBot(byBot ? 80 : 160);
+}
+
+function scheduleBot(delay) {
+  thinking = true;
+  renderStatus();
+  setTimeout(function () {
+    const m = chooseMove(state, difficulty);
+    thinking = false;
+    if (m === null) { checkGameEnd(); render(); return; }
+    applyMove(m, true);
+  }, delay);
+}
+
+function onSquare(sq) {
+  if (thinking || gameOver || !humanTurn()) return;
+
+  const targets = legalSel.filter(function (m) { return ((m >> 6) & 63) === sq; });
+  if (targets.length) {
+    if (targets.length > 1 && ((targets[0] >> 12) & 7)) askPromotion(targets);
+    else applyMove(targets[0], false);
+    return;
+  }
+
+  const p = state.board[sq];
+  if (p && colorOf(p) === state.turn) {
+    selected = sq;
+    legalSel = legalMoves(state, state.turn).filter(function (m) { return (m & 63) === sq; });
+  } else {
+    selected = -1;
+    legalSel = [];
+  }
+  render();
+}
+
+function askPromotion(moves) {
+  promoEl.classList.remove("hidden");
+  promoEl.innerHTML = '<div class="promo-card"><p>Qaysi toshga aylansin?</p><div class="promo-opts"></div></div>';
+  const opts = promoEl.querySelector(".promo-opts");
+  for (let i = 0; i < moves.length; i++) {
+    (function (m) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "promo-btn";
+      btn.innerHTML = pieceSVG(mk(mvPromo(m), state.turn));
+      btn.addEventListener("click", function () {
+        promoEl.classList.add("hidden");
+        applyMove(m, false);
+      });
+      opts.appendChild(btn);
+    })(moves[i]);
+  }
+}
+
+function resetGame() {
+  state = newGame();
+  history = [];
+  moveLog = [];
+  repCount = new Map();
+  selected = -1;
+  legalSel = [];
+  lastMove = null;
+  thinking = false;
+  gameOver = false;
+  resultText = "";
+  clockW = timeLimitMin * 60000;
+  clockB = clockW;
+  clockTurnStart = performance.now();
+  clockRunning = true;
+  promoEl.classList.add("hidden");
+  render();
+  if (botTurn()) scheduleBot(250);
+}
+
+function undoMove() {
+  if (thinking || !history.length) return;
+  restore(history.pop());
+  if (botTurn() && history.length) restore(history.pop());
+  clockTurnStart = performance.now();
+  clockRunning = true;
+  render();
+}
+
+function setMode(m) {
+  mode = m;
+  Array.prototype.forEach.call(modesEl.children, function (b) {
+    b.className = b.dataset.mode === m ? "on" : "";
+  });
+  levelsEl.classList.toggle("hidden", m !== "bot");
+  subtitleEl.textContent = m === "bot" ? "4 darajali bot · 1 qurilmada" : "2 kishi · 1 qurilmada";
+  colorNoteEl.textContent = m === "bot"
+    ? "Bu sizning rangingiz."
+    : "1-o‘yinchi rangi. 2-o‘yinchi ikkinchi rangni oladi.";
+  resetGame();
+}
+
+function setPlayerColor(c) {
+  playerColor = c;
+  Array.prototype.forEach.call(colorsEl.children, function (b) {
+    b.className = Number(b.dataset.color) === c ? "on" : "";
+  });
+  resetGame();
+}
+
+function setTimeLimit(min) {
+  timeLimitMin = min;
+  Array.prototype.forEach.call(timesEl.children, function (b) {
+    b.className = Number(b.dataset.min) === min ? "on" : "";
+  });
+  timeNoteEl.textContent = min === 60
+    ? "Har o‘yinchi 1 soat. Har yurishda vaqt kamayadi."
+    : "Har o‘yinchi " + min + " daqiqa. Har yurishda vaqt kamayadi.";
+  resetGame();
+}
+
+let boardEl, statusEl, movesEl, promoEl, undoBtn, levelsEl;
+let modesEl, colorsEl, timesEl, subtitleEl, colorNoteEl, timeNoteEl;
+let clockWEl, clockBEl, timeWEl, timeBEl;
+
+function init() {
+  boardEl = document.getElementById("board");
+  statusEl = document.getElementById("status");
+  movesEl = document.getElementById("moves");
+  promoEl = document.getElementById("promo");
+  undoBtn = document.getElementById("undo");
+  levelsEl = document.getElementById("levels");
+  modesEl = document.getElementById("modes");
+  colorsEl = document.getElementById("colors");
+  timesEl = document.getElementById("times");
+  subtitleEl = document.getElementById("subtitle");
+  colorNoteEl = document.getElementById("colorNote");
+  timeNoteEl = document.getElementById("timeNote");
+  clockWEl = document.getElementById("clockW");
+  clockBEl = document.getElementById("clockB");
+  timeWEl = document.getElementById("timeW");
+  timeBEl = document.getElementById("timeB");
+
+  Array.prototype.forEach.call(modesEl.children, function (b) {
+    b.addEventListener("click", function () { if (b.dataset.mode !== mode) setMode(b.dataset.mode); });
+  });
+  Array.prototype.forEach.call(colorsEl.children, function (b) {
+    b.addEventListener("click", function () { setPlayerColor(Number(b.dataset.color)); });
+  });
+  Array.prototype.forEach.call(timesEl.children, function (b) {
+    b.addEventListener("click", function () { setTimeLimit(Number(b.dataset.min)); });
+  });
+
+  for (let i = 0; i < DIFFICULTIES.length; i++) {
+    (function (cfg) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.innerHTML = cfg.label + "<small>" + cfg.note + "</small>";
+      if (cfg.id === difficulty.id) b.className = "on";
+      b.addEventListener("click", function () {
+        difficulty = cfg;
+        Array.prototype.forEach.call(levelsEl.children, function (el) { el.className = ""; });
+        b.className = "on";
+        if (!thinking && !gameOver && state.turn !== playerColor) scheduleBot(80);
+      });
+      levelsEl.appendChild(b);
+    })(DIFFICULTIES[i]);
+  }
+
+  boardEl.addEventListener("click", function (e) {
+    const cell = e.target.closest(".sq");
+    if (!cell) return;
+    onSquare(Number(cell.dataset.sq));
+  });
+
+  promoEl.addEventListener("click", function (e) {
+    if (e.target === promoEl) promoEl.classList.add("hidden");
+  });
+
+  document.getElementById("newGame").addEventListener("click", resetGame);
+  undoBtn.addEventListener("click", undoMove);
+
+  resetGame();
+  setInterval(tickClock, 200);
+}
+
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+}
+</script>
+</body>
+</html>
